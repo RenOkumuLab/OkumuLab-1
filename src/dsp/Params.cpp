@@ -234,7 +234,7 @@ double stopDefault (int stop, int i)
     if (stop != STOP_GEDACKT) return d.def;
     // the Gedackt as built (designGedackt): Dickson's scale and mouth, the top stopped, wall loss of a wooden pipe (the
     // arched cut-up starts straight, 0 %, as on the Prinzipal; v2.0, the user's voicing: no ears, 0 %, as on the Prinzipal,
-    // and the cut-up voiced per key range in designGedackt); v2.0: the upper lip on the jet's centre plane (Labium
+    // and the cut-up at Janke's rule for every key since v2.0.1); v2.0: the upper lip on the jet's centre plane (Labium
     // offset 0 b): no even partials (Fletcher & Douglas 1980: they vanish at zero offset; the recorder, with the long windway
     // of a wooden pipe, has its lip nearly central), which the stopped pipe's sharp upper resonances lifted in the treble
     if (id == "y0b") return 0.0;

@@ -1621,20 +1621,18 @@ void testGedackt()
                          d.cutup / d.mouthW, d.flue * 1e3, d.M * 1e3, d.lPhys * 1e3, d.ising);
             sane = sane && d.lPhys > 0.0 && d.ising > 1.0 && d.ising < 3.0 && std::abs (d.mouthW / d.depth - 82.5 / 101.6) < 1e-9;
         }
-        const PipeDesign c = designGedackt (36), c1 = designGedackt (60), tc = designGedackt (48);
+        const PipeDesign c = designGedackt (36), tc = designGedackt (48);
         check (std::abs (c.mouthW - 0.0825) < 1e-9 && std::abs (c.depth - 0.1016) < 1e-9 && std::abs (tc.mouthW * 1e3 - 54.0) < 0.3
                    && std::abs (tc.depth * 1e3 - 66.7) < 0.3,
                "Gedackt C 82.5 x 101.6 mm, tenor C 54.0 x 66.7 mm inside (Dickson's Stopped Diapason)");
-        check (std::abs (c1.cutup - 1.464 * std::pow (2.0, 5.0 / 16.0) * kPi * 0.1555 * std::pow (2.0, -24.0 / 16.0) / 16.0) < 1e-12,
-               "cut-up: Janke's norm cut-up of the sounding pitch + 7.5 - 2.5 HT (low wind) (c1: 10.8 mm x 2^(5/16)), x the voicing (c1 1.464)");
         {
-            // v2.0: the user's voicing per key range on Janke's rule (C as his own house-organ Gedeckt 8', within 10 % of 35 mm)
-            auto rule = [] (int k) { return std::pow (2.0, 5.0 / 16.0) * kPi * 0.1555 * std::pow (2.0, -(k - 36) / 16.0) / 16.0; };
-            bool ok = std::abs (c.cutup * 1e3 - 35.0) < 3.5;
-            const int keys[] { 24, 36, 54, 55, 66, 67, 78, 79, 91, 92, 96 };
-            const double want[] { 1.00, 1.00, 1.00, 1.468, 1.457, 1.607, 1.580, 1.605, 1.532, 1.456, 1.410 };
-            for (int i = 0; i < 11; ++i) ok = ok && std::abs (designGedackt (keys[i]).cutup / rule (keys[i]) - want[i]) < 1e-9;
-            check (ok, "cut-up voicing per key: x1.00 to f#, g 1.468 .. f#1 1.457, g1 1.607 .. f#2 1.580, g2 1.605 .. g3 1.532, g#3 1.456 .. c4 1.410 (C within 10 % of Janke's 35 mm)");
+            bool ok = G.cutup == 1.0 && std::abs (c.cutup * 1e3 - 35.0) < 3.5;
+            for (int k = 24; k <= 96; ++k)
+            {
+                const double rule = kPi * 0.1555 / 16.0 * std::exp2 ((5.0 - (k - 36)) / 16.0);
+                ok = ok && std::abs (designGedackt (k).cutup / rule - 1.0) < 1e-9;
+            }
+            check (ok, "Gedackt cut-up: Janke +5 HT x1.00 on all 73 keys (MIDI 24-96), knob default x1.00");
         }
         check (std::abs (kGedacktFlue47 * std::pow (9.0 / 47.0, kGedacktFlueExp) - 0.6e-3) < 0.006e-3
                    && std::abs (c.flue - kGedacktFlue47 * std::pow (c.mouthW / 0.047, kGedacktFlueExp)) < 1e-12
@@ -1649,7 +1647,7 @@ void testGedackt()
                && std::abs (G.scaleHT - gedacktScaleHT()) < 1e-12 && G.y0b == 0.0,
                "stop defaults: Gedackt closed 100 %, no ears (0 %), arch 0 % (straight), wall loss 1.27, lip on the jet (0 b); Prinzipal's as before");
     }
-    // (b) every third key, as built (pitch lock off): speaks on its fundamental, near the key, odd partials over even ones
+    // (b) every key, as built (pitch lock off): speaks on its fundamental, near the key, odd partials over even ones
     {
         std::printf ("  key    f [Hz]  cents  regime  level |   H2    H3    H4    H5    H6    H7\n");
         {
@@ -1659,7 +1657,7 @@ void testGedackt()
         }
         int notFund = 0, offKey = 0, quiet = 0, evenOverOdd = 0, n = 0;
         double evenGap = 0;
-        for (int k = 24; k <= 96; k += 3)
+        for (int k = 24; k <= 96; ++k)
         {
             const ParamVec p = gedacktPipe (k, G);
             const double dur = k < 40 ? 4.0 : 2.6;
@@ -1709,16 +1707,8 @@ void testGedackt()
             const ParamVec p = gedacktPipe (k, go);
             const Metrics m = gedacktTone (p, 2.6, 1.6);
             std::printf ("  %d: x%.3f (%+.0f c re the octave)", k, m.regime, cents (m.regime, 2.0));
-            // the open top's physics is checked on the pipe without the user's voicing of the cut-up: with it (x1.5-1.7
-            // the cut-up from g up) the opened c2 and c3 do not settle on the octave (x2.32, x2.69; printed only)
-            PipeDesign du = designGedackt (k);
-            du.cutup /= gedacktCutVoicing (k);
-            ParamVec pu;
-            voiceParams (k, go, VoiceOverride {}, du, pu);
-            const double ru = gedacktTone (pu, 2.6, 1.6).regime;
-            std::printf (" [unvoiced x%.3f]", ru);
             ++n;
-            if (ru > 1.75 && ru < 2.05) ++octave;
+            if (m.regime > 1.75 && m.regime < 2.05) ++octave;
         }
         std::printf ("\n");
         check (octave == n, "Gedackt opened (cut-up unvoiced): about an octave up, flat (the open top's end correction, the jet slower than the new resonance)");

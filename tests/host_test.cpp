@@ -707,7 +707,11 @@ int main (int argc, char** argv)
             check (rg > 1e-3 && std::abs (cents) <= 5.0, "the Gedackt's c1 sounds on its key with the pitch free");
             check (h2 < h3 - 10.0 && h3 < h1, "a stopped pipe: the octave far below the twelfth, the fundamental strongest");
             writeWav (g, 48000, outDir.getChildFile ("08_gedackt_c1.wav"));
-            const double g23 = edge (23), g24 = edge (24), g96 = edge (96), g97 = edge (97);
+            // Probe both silent keys before the sounding keys: low pipes can ring
+            // across the two-second gap. Measure that tail separately without MIDI.
+            const double g23 = edge (23), g97 = edge (97), g24 = edge (24), g96 = edge (96);
+            const auto tail = render (*p, 48000, 512, 1.5, {});
+            std::printf ("  Gedackt: no MIDI after 24/96: %.1f dBFS\n", 20 * std::log10 (rms (tail, 48000, 0.5, 1.0) + 1e-12));
             std::printf ("  Gedackt: MIDI 23 %.1f, 24 %.1f, 96 %.1f, 97 %.1f dBFS\n", 20 * std::log10 (g23 + 1e-12), 20 * std::log10 (g24 + 1e-12),
                          20 * std::log10 (g96 + 1e-12), 20 * std::log10 (g97 + 1e-12));
             check (g24 > 1e-4 && g96 > 1e-4 && g23 < 1e-6 && g97 < 1e-6, "Gedackt: MIDI 24 and 96 sound, 23 and 97 nothing");

@@ -1069,16 +1069,6 @@ function OKL_ENGINE_FACTORY() {
   // the block and the turned foot, toe to mouth, per inside width (LabiumCore.h kGedacktFootPerWidth: the BDO's wooden pipe)
   const GED_FOOT_PER_W = 80 / 47;
   const GED_FLUE_47 = 1.0e-3, GED_FLUE_EXP = 0.309;
-  // the user's voicing of the cut-up, key by key from g (MIDI 55) (LabiumCore.cpp gedacktCutVoicing)
-  const GED_CUT_VOICING = [
-    1.468, 1.467, 1.466, 1.465, 1.464, 1.464, 1.463, 1.463, 1.463, 1.457, 1.457, 1.457,
-    1.607, 1.605, 1.604, 1.603, 1.600, 1.597, 1.595, 1.592, 1.589, 1.587, 1.583, 1.580,
-    1.605, 1.603, 1.597, 1.592, 1.588, 1.583, 1.578, 1.571, 1.563, 1.557, 1.549, 1.540, 1.532,
-    1.456, 1.450, 1.442, 1.428, 1.410];
-  function gedacktCutVoicing(midi) {
-    if (midi <= 54) return 1.00;
-    return GED_CUT_VOICING[Math.min(midi, 96) - 55];
-  }
   function mouthCorrection(fr, d, mw, cut, ears) {
     let M = fr ? 2.3 * (0.25 * d * d) / Math.sqrt(mw * cut) : 0.3 * d * d / cut;
     // the neck through the front board (LabiumCore.cpp: t S / S_m, t = Mallet.cpp woodWallThickness = w x 10.5 / 61.8)
@@ -1099,7 +1089,7 @@ function OKL_ENGINE_FACTORY() {
     const Sflue = flue * H, Stoe = Sflue / Math.sqrt(1 / 0.7 - 1), toe = Math.sqrt(4 * Stoe / Math.PI);
     const pw = 75 * MMWS, pf = pw / (1 + Math.pow(Sflue / Stoe, 2));
     const dN = 0.1555 * Math.pow(2, -k / 16);
-    const W = Math.pow(2, GED_CUT_HT / 16) * Math.PI * dN / 16 * gedacktCutVoicing(midi);   // (the user's voicing)
+    const W = Math.pow(2, GED_CUT_HT / 16) * Math.PI * dN / 16;   // v2.0.1: Janke's rule without per-key correction
     const M = mouthCorrection(true, d, H, W, 0);         // without ears (the Ears knob starts at 0)
     const Leff = g.c / (4 * f0);
     return {

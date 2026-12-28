@@ -5,7 +5,7 @@ OkumuLab 1 is a highly experimental, innovative and avant-garde virtual organ VS
 
 It is a physical model of organ flue pipes (two stops: Prinzipal 8' and Gedackt 8'), made with JUCE 8 as a VST3 instrument and a standalone app for Windows, macOS and Linux (on macOS also as an Audio Unit). The screen uses the system's web view (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux) and Three.js, and draws the jet, the standing wave inside the pipe and the vibration of the pipe wall exactly as the sound engine computes them.
 
-- Version 2.0.0, vendor name OkumuLab
+- Version 2.0.1, vendor name OkumuLab
 - Formats: VST3 and standalone (Windows x64, Linux x86-64); VST3, Audio Unit and standalone (macOS 10.15 or later, Apple silicon and Intel)
 <img width="2560" height="1600" alt="okumulab1_prinzipal_wind" src="https://github.com/user-attachments/assets/d6fc1eea-95d9-4b10-a23c-8abed95e8232" />
 
@@ -23,6 +23,12 @@ It is a physical model of organ flue pipes (two stops: Prinzipal 8' and Gedackt 
 - Every knob is a DAW parameter. Right-click a knob for MIDI learn. To return one knob to its default value, press the RESET button (↺) at the right of its row, or double-click the knob; the RESET button in the top bar returns them all. The default mapping matches the knobs, faders and pads of the Arturia MiniLab 3.
 
 The details of the physical model, the MIDI mapping and the test results are in [docs/DEVELOPMENT_NOTES_ja.md](docs/DEVELOPMENT_NOTES_ja.md) (in Japanese).
+
+## What's new in 2.0.1
+
+The **Gedackt 8′** has a rounder tone in WIND mode. The model now slows the growth of disturbances as the air jet swings farther across the mouth. No output EQ or extra filtering is applied. The Prinzipal 8′ model is unchanged.
+
+The Gedackt now follows Janke’s cut-up rule at ×1.00 across all 73 keys (MIDI 24–96). We removed the per-key adjustments introduced in 2.0.0 and retuned each stopper. Existing projects using the Gedackt may sound different at the same settings. Check the balance of your mix after updating.
 
 ## What's new in 2.0.0
 

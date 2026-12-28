@@ -276,17 +276,9 @@ double mouthCorrection (bool fr, double d, double mouthW, double cutup, double e
     return M;
 }
 
-/* the user's voicing, key by key from g (MIDI 55) to c4 (96): labium_check gfitkey (LabiumCore.h) */
-static constexpr double kGedacktCutVoicing[42] = {
-    1.468, 1.467, 1.466, 1.465, 1.464, 1.464, 1.463, 1.463, 1.463, 1.457, 1.457, 1.457,             // g .. f#1
-    1.607, 1.605, 1.604, 1.603, 1.600, 1.597, 1.595, 1.592, 1.589, 1.587, 1.583, 1.580,             // g1 .. f#2
-    1.605, 1.603, 1.597, 1.592, 1.588, 1.583, 1.578, 1.571, 1.563, 1.557, 1.549, 1.540, 1.532,      // g2 .. g3
-    1.456, 1.450, 1.442, 1.428, 1.410 };                                                            // g#3 .. c4
-
-double gedacktCutVoicing (int midi)
+double gedacktCutVoicing (int /*midi*/)
 {
-    if (midi <= 54) return 1.00;
-    return kGedacktCutVoicing[std::min (midi, 96) - 55];
+    return 1.00;
 }
 
 PipeDesign designGedackt (int midi)
@@ -318,7 +310,7 @@ PipeDesign designGedackt (int midi)
     // Janke's norm cut-up of the sounding pitch: the Normalmensur's diameter, mouth 1/4 of its circumference, cut-up 1/4 of
     // the mouth (his example: C 2' 55 mm -> 10.8 mm)
     const double dN = 0.1555 * std::pow (2.0, -k / 16.0);
-    r.cutup = std::pow (2.0, cutHT / 16.0) * kPi * dN / 16.0 * gedacktCutVoicing (midi);    // (v2.0: the user's voicing)
+    r.cutup = std::pow (2.0, cutHT / 16.0) * kPi * dN / 16.0 * gedacktCutVoicing (midi);
     r.ising = std::sqrt (2.0 * r.pFoot * r.flue / (g.rho * r.cutup * r.cutup * r.cutup)) / r.f0;
     r.M = mouthCorrection (true, r.d, r.mouthW, r.cutup, 0.0);     // v2.0: without ears (the Ears knob starts at 0; was with them)
     /* stopped: a quarter wave, with the stopper where it tunes the pipe to its key at the reference wind (as a builder
@@ -750,6 +742,38 @@ void Voice::prepare (double sampleRate, uint32_t seed)
     reset();
 }
 
+// Thwaites & Fletcher (1982), Figs. 4-5: exponential growth gives way to
+// approximately constant dA/dx. Gedackt trial closure, not a fit to the data:
+// dA/dx = 0.16 min(A/b,1). b=max(0.4h,(x-3h)/7.67). Once A=b,
+// the slope 0.16 exceeds db/dx, so there is at most one crossing.
+// Work backwards from the unsaturated lip amplitude to the crossing.
+void Voice::JetEnvelope::prepareFrame (double h, double length, double speed, double linearGain)
+{
+    constexpr double slope = 0.16, spread = 7.67;
+    const double b0 = 0.4 * h, xs = 3 * h + spread * b0;
+    const double bEnd = std::max (b0, (length - 3 * h) / spread);
+    const double end = linearGain * std::sqrt (std::max (0.0, smooth)) / std::max (speed, 0.001);
+    double target = 1.0;
+    if (end > bEnd && std::isfinite (end))
+    {
+        const double atKnee = end * std::pow (b0 / bEnd, slope * spread);
+        const double flat = std::min (length, xs);
+        const double initial = atKnee * std::exp (-slope * flat / b0);
+        double limited;
+        if (initial >= b0)
+            limited = initial + slope * length;
+        else if (atKnee >= b0)
+            limited = b0 + slope * (length - flat) + b0 * std::log (atKnee / b0);
+        else
+        {
+            const double crossB = bEnd * std::pow (bEnd / end, 1.0 / (slope * spread - 1.0));
+            limited = crossB + slope * (length - 3 * h - spread * crossB);
+        }
+        target = std::clamp (limited / end, 0.0, 1.0);
+    }
+    step = (target - ratio) / CTRL;
+}
+
 void Voice::reset()
 {
     up.clear(); lo.clear(); vml.clear();
@@ -761,6 +785,9 @@ void Voice::reset()
     apm_x1 = apm_y1 = mq_prev = mu_prev = 0;
     apt_x1 = apt_y1 = 0;
     bn_x1 = bn_y1 = 0;
+    jetEnv = {};
+    for (auto& env : stripEnv) env = {};
+    envAlpha = 0;
     vj = vj2 = 0; jl1 = jl2 = 0; gate_on = 0; onset_t = 0; kick_t = -1;
     rx1 = rx2 = ry1 = ry2 = 0;
     um_prev = ut_prev = nz = phi = 0;
@@ -1012,6 +1039,12 @@ void Voice::render (int n, double* mixL, double* mixR, double* sig, double* host
             else gate_on = 0;
             if (gate_on && A[P_ONSET_T] > 0) ampexp += A[P_ONSET_B] * std::exp (-onset_t / A[P_ONSET_T]);
             hGL = A[P_JETGAIN] * std::exp (ampexp) * h;
+            if (A[P_STOP] > 0.5 && ! phase1)
+            {
+                envAlpha = 1.0 - std::exp (-fres / fsL); // two stages, one resonance period each
+                jetEnv.prepareFrame (h, W, UjL, hGL);
+            }
+            else envAlpha = 0;
             b = nk * bW; invbL = 1.0 / b;
             bHL = phase1 ? bE * H : H * std::sqrt (bE * bW);     // the flow scale H v b at the labium: v = Uj sqrt (bE / bW), b = bW
             noiseAL = A[P_NOISE] * h * 3.0;
@@ -1054,6 +1087,11 @@ void Voice::render (int n, double* mixL, double* mixR, double* sig, double* host
                         if (Ws > xs) { bWs = (Ws - 3.0 * h) / 7.67; ae = 0.16 * (xs / bE + 7.67 * std::log (bWs / bE)); }
                         if (gate_on && A[P_ONSET_T] > 0) ae += A[P_ONSET_B] * std::exp (-onset_t / A[P_ONSET_T]);
                         sHGL[s] = A[P_JETGAIN] * std::exp (ae) * h;
+                        if (envAlpha > 0)
+                        {
+                            if (! was) stripEnv[s] = jetEnv;
+                            stripEnv[s].prepareFrame (h, Ws, UjL, sHGL[s]);
+                        }
                         sInvbL[s] = 1.0 / (nk * bWs);
                         sBHL[s] = H / kStrips * std::sqrt (bE * bWs);
                         sY0L[s] = A[P_Y0] * (bWs / bE);
@@ -1211,7 +1249,8 @@ void Voice::render (int n, double* mixL, double* mixR, double* sig, double* host
             {
                 sVjL[s] += (rd[s] - sVjL[s]) * kjL;
                 sVj2L[s] += (sVjL[s] - sVj2L[s]) * kjL;
-                const double e = sHGL[s] * mInvUj * sVj2L[s] + nzT;
+                const double scale = envAlpha > 0 ? stripEnv[s].advance (sVj2L[s], envAlpha) : 1.0;
+                const double e = sHGL[s] * mInvUj * sVj2L[s] * scale + nzT;
                 const double y0s = fmTgtL == 2 ? sY0L[s] + sLipL[s] * fmdL * fmS : sY0L[s];
                 const double q = sBHL[s] * UjFlow * (1.0 + fastTanh ((e - y0s) * sInvbL[s]));
                 qs += q; qw += sPjKL[s] * q; es += e;
@@ -1255,7 +1294,8 @@ void Voice::render (int n, double* mixL, double* mixR, double* sig, double* host
         vj2L += (vjL - vj2L) * kjL;
         rngL ^= rngL << 13; rngL ^= rngL >> 17; rngL ^= rngL << 5;
         nzL += ((2.0 * (rngL * (1.0 / 4294967296.0)) - 1.0) - nzL) * knz;
-        eta = -hGL / UjL * vj2L + noiseAL * nzL;
+        const double scale = envAlpha > 0 ? jetEnv.advance (vj2L, envAlpha) : 1.0;
+        eta = -hGL / UjL * vj2L * scale + noiseAL * nzL;
         const double y0e = fmTgtL == 2 ? y0cL + lipAmpL * fmdL * fmS : y0cL;
         qin = bHL * UjFlow * (1.0 + fastTanh ((eta - y0e) * invbL));
         const double dq = (qin - qin_prevL) * fsL;

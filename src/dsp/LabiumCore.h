@@ -99,12 +99,7 @@ PipeDesign designPrinzipal (int midi);
    length a quarter wave less the mouth's end correction (Fletcher & Rossing eq. 17.5, with its ears and the neck through
    the front board). (v2.0 until then: Janke's house-organ Gedeckt, C 60 x 75 mm, halving every 20 half-tones) */
 PipeDesign designGedackt (int midi);
-/* v2.0: the user's voicing of the Gedackt (their explicit choice, by ear towards real Gedackts; not from the literature):
-   the cut-up of Janke's rule times 1.00 up to f# (MIDI 54, and the 16' octave below C), and from g a factor per key
-   (1.468 at g .. 1.457 at f#1, 1.607 at g1 .. 1.580 at f#2, 1.605 at g2 .. 1.532 at g3, 1.456 at g#3 .. 1.410 at c4). The
-   user chose 1.50 g..f#1, 1.67 g1..f#2, 1.71 g2..g3, 1.58 g#3..c4 with the Cut-up knob on the pipe as built before (its
-   stopper left as it was, ears on); each key's factor gives, with its stopper set to the key and no ears, the level the
-   user heard then within 0.1 dB (labium_check gfitkey). The Cut-up knob's x1.00 is this voiced cut-up */
+// v2.0.1: Janke's rule at every key, without the v2.0.0 per-key correction.
 double gedacktCutVoicing (int midi);
 PipeDesign designStop (int stop, int midi);
 constexpr double kGedacktWidthC = 0.0825, kGedacktDepthC = 0.1016, kGedacktHalving = 19.7;
@@ -442,6 +437,21 @@ private:
  #define OKL_STRIPS 4
 #endif
     static constexpr int kStrips = OKL_STRIPS;
+    // Gedackt: estimate the envelope of the delayed acoustic velocity, not its instantaneous sign.
+    struct JetEnvelope
+    {
+        double energy = 0, smooth = 0, ratio = 1, step = 0;
+        void prepareFrame (double h, double length, double speed, double linearGain);
+        double advance (double v, double alpha)
+        {
+            energy += alpha * (2 * v * v - energy);
+            smooth += alpha * (energy - smooth);
+            ratio += step;
+            return ratio;
+        }
+    };
+    JetEnvelope jetEnv, stripEnv[kStrips];
+    double envAlpha = 0;
     bool stripsOn = false;
     double sTau[kStrips] {}, sTauStep[kStrips] {}, sVj[kStrips] {}, sVj2[kStrips] {}, sHG[kStrips] {}, sInvb[kStrips] {};
     double sBH[kStrips] {}, sY0[kStrips] {}, sLip[kStrips] {}, sPjK[kStrips] {};

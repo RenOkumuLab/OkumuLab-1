@@ -378,6 +378,8 @@ DAW と同じ読み込み方での試験（`host_test`）にも、ストップ�
 
 ### Gedackt 8′ の擾乱成長（v2.0.1 試験版）
 
+v2.0.1では、OkumuLabがOpenAIのCodexを用いて、Gedacktのジェットの成長モデルを改訂し、全73鍵の調律と発音を検証しました。
+
 S. Thwaites & N. H. Fletcher, [Wave Propagation on Turbulent Jets: II. Growth](https://openresearch-repository.anu.edu.au/bitstreams/8b210b1f-63af-4695-9c79-22867a30d5ed/download), Acustica 51 (1982), Figs. 4–5。乱流平面ジェットの小振幅時の指数成長と、大振幅時に距離に対してほぼ直線的になる傾向を取り入れた。実験は自由噴流であり、この楽器の実測ではない。
 
 - `Voice::JetEnvelope` は直線状の歌口とアーチ状の各区分に対し、擾乱の振幅 A が局所半幅 b に達するまで dA/dx = 0.16 A/b、その後 dA/dx = 0.16 と近似する。b = max(0.4h, (x − 3h)/7.67)。遷移後の傾きは半幅の増加率を超えるので交点は高々一つ。従来の線形解から交点を逆算して残りを直線でつなぐ。
